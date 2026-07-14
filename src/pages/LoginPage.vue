@@ -61,7 +61,7 @@
         Not registered yet? Please <span class="auth-link" @click="goSignup">signup</span>
       </p>
       <p class="auth-footer" style="margin-top:4px">
-        Back to <a href="https://tghclinic.com" class="auth-link" target="_blank" rel="noreferrer">tghclinic.com</a>
+        Back to <a :href="TGHC_SITE_URL" class="auth-link" target="_blank" rel="noreferrer">tghclinic.com</a>
       </p>
     </AuthCard>
   </TGHCBackground>
@@ -78,6 +78,7 @@ import Alert from '../components/Alert.vue';
 import GoogleIcon from '../components/GoogleIcon.vue';
 import { authService } from '../services/authService';
 import { flowState } from '../store/flowState';
+import { TGHC_SITE_URL } from '../services/constants';
 
 const router = useRouter();
 
@@ -108,8 +109,9 @@ async function handleLogin() {
   try {
     const res = await authService.login(email.value, password.value);
     flowState.user = res.user;
+    if (res.token) flowState.token = res.token;
     // Original redirected to the external TGHC site on "dashboard".
-    window.location.href = 'https://tghclinic.com';
+    window.location.href = TGHC_SITE_URL;
   } catch (err) {
     apiError.value = err.message || 'Login failed. Please try again.';
   } finally {

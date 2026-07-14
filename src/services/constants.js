@@ -1,3 +1,10 @@
+// Was hardcoded as the literal string 'https://tghclinic.com' in both
+// LoginPage.vue and SuccessPage.vue. Centralizing it here means (a) it's
+// configurable per environment via .env instead of requiring a code change
+// to point staging builds somewhere else, and (b) there's one place to
+// audit/change it instead of two places that can silently drift apart.
+export const TGHC_SITE_URL = import.meta.env.VITE_SITE_URL || 'https://tghclinic.com';
+
 export const TGHC_GOALS = [
   { id: 'sleep', name: 'Improve Sleep Quality', icon: '😴' },
   { id: 'stress', name: 'Manage Stress Levels', icon: '🧘' },

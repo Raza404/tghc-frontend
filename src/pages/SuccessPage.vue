@@ -1,8 +1,6 @@
 <template>
   <TGHCBackground>
     <AuthCard>
-      <div class="tghc-logo-wrap"><TGHCLogo /></div>
-
       <div class="success-icon-wrap">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 6L9 17l-5-5" />
@@ -16,33 +14,35 @@
         Your personalized TGHC newsletters are<br />now configured and ready to go.
       </p>
 
-      <div v-if="imagesLoading" class="success-loading">
-        <span class="spinner" />
+      <div v-if="primaryGoalName" class="goal-summary-block">
+        <p class="goal-summary-label">Your Selected Goals</p>
+        <div class="selection-summary">
+          <span class="sel-badge primary">{{ primaryGoalName }}</span>
+          <span v-for="n in secondaryGoalNames" :key="n" class="sel-badge secondary">{{ n }}</span>
+        </div>
       </div>
 
-      <template v-else>
-        <div v-if="primaryGoal" class="goal-summary-block">
-          <p class="goal-summary-label">Primary Health Goal</p>
-          <div class="primary-goal-wrap">
-            <GoalCard :goal="primaryGoal" size="large" readonly />
-          </div>
+      <div class="blogs-block">
+        <p class="goal-summary-label">Recommended For You</p>
 
-          <template v-if="secondaryGoalObjs.length > 0">
-            <p class="goal-summary-label" style="margin-top:24px">Additional Focus Areas</p>
-            <div class="secondary-goal-grid">
-              <GoalCard
-                v-for="g in secondaryGoalObjs"
-                :key="g.id"
-                :goal="g"
-                size="small"
-                readonly
-              />
-            </div>
-          </template>
+        <div v-if="blogsLoading" class="blogs-loading">
+          <span class="spinner" />
         </div>
-      </template>
 
-      <button class="btn-primary" @click="goToSite">
+        <div v-else-if="blogsError" class="blogs-empty">
+          <p>We couldn't load articles right now.</p>
+        </div>
+
+        <div v-else-if="blogs.length === 0" class="blogs-empty">
+          <p>No articles matched your goals yet — check back soon.</p>
+        </div>
+
+        <div v-else class="blog-grid">
+          <BlogCard v-for="b in blogs" :key="b.id" :blog="b" />
+        </div>
+      </div>
+
+      <button class="btn-primary" style="margin-top:12px" @click="goToSite">
         Back to TGHC website →
       </button>
     </AuthCard>
@@ -54,54 +54,83 @@ import { computed, onMounted, ref } from 'vue';
 
 import TGHCBackground from '../components/TGHCBackground.vue';
 import AuthCard from '../components/AuthCard.vue';
-import TGHCLogo from '../components/TGHCLogo.vue';
-import GoalCard from '../components/GoalCard.vue';
+import BlogCard from '../components/BlogCard.vue';
 
-import { TGHC_GOALS } from '../services/constants';
-import { getGoalImages, attachImagesToGoals } from '../services/goalImageService';
+import { TGHC_GOALS, TGHC_SITE_URL } from '../services/constants';
+import { getBlogsByGoals } from '../services/blogService';
+import { getGoalImages, goalNameToImageKey } from '../services/goalImageService';
 import { flowState } from '../store/flowState';
 
 const name = computed(() => flowState.signupData?.firstName || 'there');
 
-const imagesLoading = ref(true);
-const goalsWithImages = ref(TGHC_GOALS.map((g) => ({ ...g, images: [] })));
+const primaryGoalName = computed(() => flowState.goals?.primaryGoal || '');
+const secondaryGoalNames = computed(() => flowState.goals?.secondaryGoals || []);
+
+// flowState.goals stores display names (e.g. "Improve Sleep Quality"), but
+// TGHC_GOALS.id (e.g. "sleep") is the stable key blogService expects —
+// same reasoning as the comment in blogService.js. Mapping name -> id here
+// rather than changing what gets saved to the backend, since saveGoals'
+// existing payload shape is already relied on server-side.
+function nameToId(name) {
+  return TGHC_GOALS.find((g) => g.name === name)?.id;
+}
+
+const blogs = ref([]);
+const blogsLoading = ref(true);
+const blogsError = ref(false);
 
 onMounted(async () => {
+  const goalIds = [primaryGoalName.value, ...secondaryGoalNames.value]
+    .map(nameToId)
+    .filter(Boolean);
+
+  if (goalIds.length === 0) {
+    blogsLoading.value = false;
+    return;
+  }
+
   try {
-    const imagesByKey = await getGoalImages();
-    goalsWithImages.value = attachImagesToGoals(TGHC_GOALS, imagesByKey);
+    // Blogs and goal-images are independent — fetch in parallel. Goal
+    // images are best-effort here: they're just filling in the empty
+    // thumbnail space for blogs that don't have their own image, so a
+    // failure shouldn't block the blogs themselves from showing.
+    const [fetchedBlogs, imagesByKey] = await Promise.all([
+      getBlogsByGoals(goalIds),
+      getGoalImages().catch(() => null),
+    ]);
+
+    blogs.value = fetchedBlogs.map((b) => ({
+      ...b,
+      fallbackImage: pickFallbackImage(b, imagesByKey),
+    }));
   } catch (err) {
-    // Degrade gracefully: goal cards still render with their fallback mark.
-    goalsWithImages.value = TGHC_GOALS.map((g) => ({ ...g, images: [] }));
+    blogsError.value = true;
   } finally {
-    imagesLoading.value = false;
+    blogsLoading.value = false;
   }
 });
 
-const primaryGoal = computed(() =>
-  goalsWithImages.value.find((g) => g.name === flowState.goals?.primaryGoal)
-);
-
-const secondaryGoalObjs = computed(() =>
-  (flowState.goals?.secondaryGoals || [])
-    .map((goalName) => goalsWithImages.value.find((g) => g.name === goalName))
-    .filter(Boolean)
-);
+// A blog may not have its own thumbnail. Rather than leave that space
+// blank/gradient, use an image from the goal it's tagged with — reusing
+// the same image bucket GoalsPage uses for goal cards, so the visual
+// language stays consistent instead of introducing a third image source.
+function pickFallbackImage(blog, imagesByKey) {
+  if (!imagesByKey) return '';
+  const goalId = (blog.goals || [])[0];
+  const goalName = TGHC_GOALS.find((g) => g.id === goalId)?.name;
+  if (!goalName) return '';
+  const images = imagesByKey[goalNameToImageKey(goalName)];
+  return Array.isArray(images) && images.length > 0 ? images[0] : '';
+}
 
 function goToSite() {
-  window.location.href = 'https://tghclinic.com';
+  window.location.href = TGHC_SITE_URL;
 }
 </script>
 
 <style scoped>
-.success-loading {
-  display: flex;
-  justify-content: center;
-  padding: 24px 0;
-}
-
 .goal-summary-block {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .goal-summary-label {
@@ -114,14 +143,32 @@ function goToSite() {
   text-align: center;
 }
 
-.primary-goal-wrap {
-  max-width: 280px;
-  margin: 0 auto;
+.selection-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
-.secondary-goal-grid {
+.blogs-block {
+  margin-bottom: 24px;
+}
+
+.blog-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.blogs-loading,
+.blogs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 0;
+  color: #9ca3af;
+  font-size: 13px;
+  text-align: center;
 }
 </style>
