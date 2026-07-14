@@ -40,6 +40,10 @@
         <template v-if="loading"><span class="spinner"/>Sending…</template>
         <template v-else>SEND VERIFICATION CODE</template>
       </button>
+
+      <p class="auth-footer" style="margin-top:12px">
+        Already registered? <span class="auth-link" @click="router.push({ name: 'login' })">Login</span>
+      </p>
     </AuthCard>
   </TGHCBackground>
 </template>

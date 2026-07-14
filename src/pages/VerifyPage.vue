@@ -121,10 +121,16 @@ async function handleVerify() {
   loading.value = true;
   error.value = '';
   try {
-    await authService.verifyOtp(email.value, code);
+    const result = await authService.verifyOtp(email.value, code);
+    if (result?.token) flowState.token = result.token;
+    if (result?.user) flowState.user = result.user;
     router.push({ name: 'goals' });
   } catch (err) {
-    error.value = 'Invalid verification code. Please check and try again.';
+    // authService now throws with the backend's actual message (e.g. "Invalid
+    // code") when the request fails or verification is rejected, instead of
+    // silently resolving — fall back to a generic message only if it didn't
+    // provide one.
+    error.value = err.message || 'Invalid verification code. Please check and try again.';
     otp.value = ['', '', '', '', '', ''];
     inputRefs.value[0]?.focus();
   } finally {
@@ -137,7 +143,14 @@ async function handleResend() {
   startCountdown();
   error.value = '';
   const d = flowState.signupData;
-  if (d) await authService.sendOtp(d.firstName, d.lastName, d.email);
+  if (!d) return;
+  try {
+    await authService.sendOtp(d.firstName, d.lastName, d.email);
+  } catch (err) {
+    // Previously unhandled — a failed resend would throw inside an async
+    // click handler and vanish silently instead of telling the user.
+    error.value = err.message || 'Failed to resend code. Please try again.';
+  }
 }
 
 function changeEmail() {

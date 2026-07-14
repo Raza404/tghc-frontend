@@ -13,10 +13,16 @@ export const flowState = reactive({
   signupData: null, // { firstName, lastName, email }
   goals: null,       // { primaryGoal, secondaryGoals }
   user: null,        // { firstName, lastName, email }
+  // Set from the OTP-verify / login response if the backend returns one.
+  // Kept in memory only (not localStorage) so it can't be read by anything
+  // that manages to get script access to the page after the fact, and so
+  // it's naturally cleared on refresh instead of lingering silently.
+  token: null,
 });
 
 export function resetFlowState() {
   flowState.signupData = null;
   flowState.goals = null;
   flowState.user = null;
+  flowState.token = null;
 }
