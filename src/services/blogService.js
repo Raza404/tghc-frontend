@@ -1,27 +1,16 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 /**
- * GET {API_BASE_URL}/blogs/by-goals?goals=sleep,stress&q=magnesium&limit=6
+ * GET {API_BASE_URL}/blogs/by-goals?q=fatty liver,sleep quality&limit=6
  *
- * Backed by lambda/blogs-by-goals/lambda_function.py, confirmed against
- * the real TGHC_Blogs schema (blogId / goalId / title / summary / url —
- * goalId is a single value per row, not a list). This function maps that
- * onto a stable API shape (`id`, `excerpt`, `goals: []`) so the rest of
- * the frontend (BlogCard, SuccessPage) doesn't need to know or care about
- * the DynamoDB field names.
+ * Matches purely against blog `title`/`summary` text now — goalId-based
+ * matching (lambda/blogs-by-goals/lambda_function.py's previous version)
+ * turned out unreliable, since goalId tagging in TGHC_Blogs didn't
+ * consistently line up with TGHC_GOALS ids. This sidesteps that: callers
+ * pass free-text search phrases (e.g. derived from goal names) instead of
+ * ids, and the Lambda does a case-insensitive substring match.
  *
- * `goals` matches TGHC_GOALS ids, e.g. "sleep" — not the display name
- * "Improve Sleep Quality". Worth double-checking these actually overlap
- * with the real goalId values in TGHC_Blogs (see the Lambda's README) —
- * the one sample row seen so far used "general_health", which isn't in
- * TGHC_GOALS at all.
- *
- * `keyword` is optional free-text search against title/summary — not
- * currently exposed in any UI in this app, but the Lambda supports it if
- * you want a search box somewhere (e.g. this success page, or elsewhere
- * on the site).
- *
- * Response shape expected:
+ * Response shape:
  * {
  *   "success": true,
  *   "blogs": [
@@ -29,22 +18,18 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
  *       "id": "01743f7d-...",
  *       "title": "What Are Pre-Menopause, Perimenopause, And Menopause?",
  *       "excerpt": "Educational guide explaining...",
- *       "thumbnail": "",                          // usually absent
+ *       "thumbnail": "",
  *       "url": "https://www.TGHClinic.com/post/...",
- *       "goals": ["general_health"]
+ *       "goals": ["general_health"]   // passthrough only, not used for matching
  *     }
  *   ]
  * }
  */
-export async function getBlogsByGoals(goalIds, { limit = 6, keyword = '' } = {}) {
-  const ids = (goalIds || []).filter(Boolean);
-  const q = keyword.trim();
+export async function getBlogsByKeywords(keywords, { limit = 6 } = {}) {
+  const terms = (keywords || []).map((k) => (k || '').trim()).filter(Boolean);
+  if (terms.length === 0) return [];
 
-  if (ids.length === 0 && !q) return [];
-
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (ids.length > 0) params.set('goals', ids.join(','));
-  if (q) params.set('q', q);
+  const params = new URLSearchParams({ q: terms.join(','), limit: String(limit) });
 
   let response;
   try {
