@@ -56,7 +56,7 @@ import TGHCBackground from '../components/TGHCBackground.vue';
 import AuthCard from '../components/AuthCard.vue';
 import BlogCard from '../components/BlogCard.vue';
 
-import { TGHC_GOALS, TGHC_SITE_URL } from '../services/constants';
+import { TGHC_SITE_URL } from '../services/constants';
 import { getBlogsByKeywords } from '../services/blogService';
 import { getGoalImages, goalNameToImageKey, goalNameToKeywordPhrase } from '../services/goalImageService';
 import { flowState } from '../store/flowState';
@@ -70,12 +70,19 @@ const blogs = ref([]);
 const blogsLoading = ref(true);
 const blogsError = ref(false);
 
-onMounted(async () => {
-  const keywords = [primaryGoalName.value, ...secondaryGoalNames.value]
-    .filter(Boolean)
-    .map(goalNameToKeywordPhrase);
+// Request a bigger candidate pool than we'll actually show (capped at
+// blogService/Lambda's max) — pickOneBlogPerGoal below needs enough
+// options to find a match for each goal independently, since the Lambda's
+// own top-N ranking could otherwise be dominated by one goal's matches
+// and starve the others.
+const CANDIDATE_POOL_SIZE = 20;
 
-  if (keywords.length === 0) {
+onMounted(async () => {
+  const goalKeywordPairs = [primaryGoalName.value, ...secondaryGoalNames.value]
+    .filter(Boolean)
+    .map((goalName) => ({ goalName, keyword: goalNameToKeywordPhrase(goalName) }));
+
+  if (goalKeywordPairs.length === 0) {
     blogsLoading.value = false;
     return;
   }
@@ -85,14 +92,17 @@ onMounted(async () => {
     // images are best-effort here: they're just filling in the empty
     // thumbnail space for blogs that don't have their own image, so a
     // failure shouldn't block the blogs themselves from showing.
-    const [fetchedBlogs, imagesByKey] = await Promise.all([
-      getBlogsByKeywords(keywords),
+    const [candidatePool, imagesByKey] = await Promise.all([
+      getBlogsByKeywords(
+        goalKeywordPairs.map((p) => p.keyword),
+        { limit: CANDIDATE_POOL_SIZE }
+      ),
       getGoalImages().catch(() => null),
     ]);
 
-    blogs.value = fetchedBlogs.map((b) => ({
-      ...b,
-      fallbackImage: pickFallbackImage(b, imagesByKey),
+    blogs.value = pickOneBlogPerGoal(goalKeywordPairs, candidatePool).map((pick) => ({
+      ...pick.blog,
+      fallbackImage: pickFallbackImage(pick.goalName, imagesByKey),
     }));
   } catch (err) {
     blogsError.value = true;
@@ -101,15 +111,49 @@ onMounted(async () => {
   }
 });
 
-// A blog may not have its own thumbnail. Rather than leave that space
-// blank/gradient, use an image from the goal it's tagged with — reusing
-// the same image bucket GoalsPage uses for goal cards, so the visual
-// language stays consistent instead of introducing a third image source.
-function pickFallbackImage(blog, imagesByKey) {
+function normalizeText(text) {
+  // Mirrors the Lambda's own normalization (lambda/blogs-by-goals/
+  // lambda_function.py's matching_keywords) — apostrophes stripped, not
+  // turned into spaces, so e.g. "womens health" matches "Women's Health".
+  return (text || '').toLowerCase().replace(/['’]/g, '');
+}
+
+// Caps display at one article per selected goal (max = number of goals
+// picked, so 1-5). Rather than trust the Lambda's aggregate relevance
+// ranking — which could return several blogs all matching one goal and
+// zero for another — this claims the best available match independently
+// for each goal, in selection order (primary first), skipping any blog
+// already claimed by an earlier goal so the same article can't fill two
+// slots.
+function pickOneBlogPerGoal(goalKeywordPairs, candidatePool) {
+  const claimed = new Set();
+  const picks = [];
+
+  for (const { goalName, keyword } of goalKeywordPairs) {
+    const match = candidatePool.find(
+      (blog) =>
+        !claimed.has(blog.id) &&
+        (normalizeText(blog.title).includes(keyword) || normalizeText(blog.excerpt).includes(keyword))
+    );
+    if (match) {
+      claimed.add(match.id);
+      picks.push({ blog: match, goalName });
+    }
+  }
+
+  return picks;
+}
+
+// A blog has no thumbnail field at all in TGHC_Blogs (confirmed from the
+// real schema), so this fallback is what actually fills the thumbnail
+// area for every card. Keyed directly off the goal that earned this blog
+// its slot (known precisely from pickOneBlogPerGoal above) rather than
+// the blog's own `goals`/goalId field from the DB — that's the same
+// unreliable tagging (e.g. "general_health" not matching any TGHC_GOALS
+// id) that broke goal-based matching in the first place, so it's not
+// trustworthy for this either.
+function pickFallbackImage(goalName, imagesByKey) {
   if (!imagesByKey) return '';
-  const goalId = (blog.goals || [])[0];
-  const goalName = TGHC_GOALS.find((g) => g.id === goalId)?.name;
-  if (!goalName) return '';
   const images = imagesByKey[goalNameToImageKey(goalName)];
   return Array.isArray(images) && images.length > 0 ? images[0] : '';
 }
