@@ -7,6 +7,13 @@ const LEADING_VERBS = [
   'lower', 'reduce', 'support', 'maintain', 'lose', 'reverse',
 ];
 
+function stripLeadingVerb(name) {
+  const words = name.split(' ');
+  return words.length > 1 && LEADING_VERBS.includes(words[0].toLowerCase())
+    ? words.slice(1).join(' ')
+    : name;
+}
+
 /**
  * Converts a TGHC goal display name into the snake_case key used by the
  * DynamoDB-backed image Lambda.
@@ -24,18 +31,34 @@ const LEADING_VERBS = [
  * If the Lambda's key format ever changes, update only this function.
  */
 export function goalNameToImageKey(name) {
-  const words = name.split(' ');
-  const withoutLeadingVerb =
-    words.length > 1 && LEADING_VERBS.includes(words[0].toLowerCase())
-      ? words.slice(1).join(' ')
-      : name;
-
-  return withoutLeadingVerb
+  return stripLeadingVerb(name)
     .toLowerCase()
     .replace(/&/g, 'and')
     .replace(/['’]/g, '_')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Converts a TGHC goal display name into a natural search phrase for the
+ * blogs-by-goals Lambda's title/summary keyword matching (blogService.js).
+ *
+ *   "Reverse Fatty Liver"       -> "fatty liver"
+ *   "Improve Women's Health"    -> "womens health"   (apostrophe dropped, not turned into a space)
+ *
+ * Deliberately NOT the same transform as goalNameToImageKey: that one
+ * turns apostrophes into underscores/spaces (e.g. "women_s_health"),
+ * which would produce the keyword "women s health" — a 3-token phrase
+ * that can never substring-match real text like "Women's Health", since
+ * the Lambda strips apostrophes without inserting a space on its side
+ * (lambda/blogs-by-goals/lambda_function.py's matching_keywords). Both
+ * sides need to normalize apostrophes the same way for substring matching
+ * to actually work.
+ */
+export function goalNameToKeywordPhrase(name) {
+  return stripLeadingVerb(name)
+    .toLowerCase()
+    .replace(/['’]/g, '');
 }
 
 /**

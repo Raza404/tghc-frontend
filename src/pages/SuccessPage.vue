@@ -57,8 +57,8 @@ import AuthCard from '../components/AuthCard.vue';
 import BlogCard from '../components/BlogCard.vue';
 
 import { TGHC_GOALS, TGHC_SITE_URL } from '../services/constants';
-import { getBlogsByGoals } from '../services/blogService';
-import { getGoalImages, goalNameToImageKey } from '../services/goalImageService';
+import { getBlogsByKeywords } from '../services/blogService';
+import { getGoalImages, goalNameToImageKey, goalNameToKeywordPhrase } from '../services/goalImageService';
 import { flowState } from '../store/flowState';
 
 const name = computed(() => flowState.signupData?.firstName || 'there');
@@ -66,25 +66,16 @@ const name = computed(() => flowState.signupData?.firstName || 'there');
 const primaryGoalName = computed(() => flowState.goals?.primaryGoal || '');
 const secondaryGoalNames = computed(() => flowState.goals?.secondaryGoals || []);
 
-// flowState.goals stores display names (e.g. "Improve Sleep Quality"), but
-// TGHC_GOALS.id (e.g. "sleep") is the stable key blogService expects —
-// same reasoning as the comment in blogService.js. Mapping name -> id here
-// rather than changing what gets saved to the backend, since saveGoals'
-// existing payload shape is already relied on server-side.
-function nameToId(name) {
-  return TGHC_GOALS.find((g) => g.name === name)?.id;
-}
-
 const blogs = ref([]);
 const blogsLoading = ref(true);
 const blogsError = ref(false);
 
 onMounted(async () => {
-  const goalIds = [primaryGoalName.value, ...secondaryGoalNames.value]
-    .map(nameToId)
-    .filter(Boolean);
+  const keywords = [primaryGoalName.value, ...secondaryGoalNames.value]
+    .filter(Boolean)
+    .map(goalNameToKeywordPhrase);
 
-  if (goalIds.length === 0) {
+  if (keywords.length === 0) {
     blogsLoading.value = false;
     return;
   }
@@ -95,7 +86,7 @@ onMounted(async () => {
     // thumbnail space for blogs that don't have their own image, so a
     // failure shouldn't block the blogs themselves from showing.
     const [fetchedBlogs, imagesByKey] = await Promise.all([
-      getBlogsByGoals(goalIds),
+      getBlogsByKeywords(keywords),
       getGoalImages().catch(() => null),
     ]);
 
