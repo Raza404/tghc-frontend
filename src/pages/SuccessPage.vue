@@ -15,7 +15,7 @@
       </p>
 
       <div v-if="primaryGoalName" class="goal-summary-block">
-        <p class="goal-summary-label">Your Selected Goals</p>
+        <p class="goal-summary-label">Your selected goals</p>
         <div class="selection-summary">
           <span class="sel-badge primary">{{ primaryGoalName }}</span>
           <span v-for="n in secondaryGoalNames" :key="n" class="sel-badge secondary">{{ n }}</span>
@@ -23,7 +23,7 @@
       </div>
 
       <div class="blogs-block">
-        <p class="goal-summary-label">Recommended For You</p>
+        <p class="goal-summary-label">Recommended for you</p>
 
         <div v-if="blogsLoading" class="blogs-loading">
           <span class="spinner" />
@@ -38,7 +38,7 @@
         </div>
 
         <div v-else class="blog-grid">
-          <BlogCard v-for="b in blogs" :key="b.id" :blog="b" />
+          <BlogCard v-for="b in blogs" :key="b.id" :blog="b" :goal-id="b.matchedGoalId" />
         </div>
       </div>
 
@@ -56,9 +56,9 @@ import TGHCBackground from '../components/TGHCBackground.vue';
 import AuthCard from '../components/AuthCard.vue';
 import BlogCard from '../components/BlogCard.vue';
 
-import { TGHC_SITE_URL } from '../services/constants';
+import { TGHC_GOALS, TGHC_SITE_URL } from '../services/constants';
 import { getBlogsByKeywords } from '../services/blogService';
-import { getGoalImages, goalNameToImageKey, goalNameToKeywordPhrase } from '../services/goalImageService';
+import { goalNameToKeywordPhrase } from '../services/goalKeywords';
 import { flowState } from '../store/flowState';
 
 const name = computed(() => flowState.signupData?.firstName || 'there');
@@ -88,21 +88,17 @@ onMounted(async () => {
   }
 
   try {
-    // Blogs and goal-images are independent — fetch in parallel. Goal
-    // images are best-effort here: they're just filling in the empty
-    // thumbnail space for blogs that don't have their own image, so a
-    // failure shouldn't block the blogs themselves from showing.
-    const [candidatePool, imagesByKey] = await Promise.all([
-      getBlogsByKeywords(
-        goalKeywordPairs.map((p) => p.keyword),
-        { limit: CANDIDATE_POOL_SIZE }
-      ),
-      getGoalImages().catch(() => null),
-    ]);
+    const candidatePool = await getBlogsByKeywords(
+      goalKeywordPairs.map((p) => p.keyword),
+      { limit: CANDIDATE_POOL_SIZE }
+    );
 
+    // No goal-images fetch anymore — every blog card just renders a clipart
+    // icon for whichever goal earned it its slot (see pickOneBlogPerGoal),
+    // via TGHC_GOALS' stable id, not TGHC_Blogs' own (unreliable) goalId.
     blogs.value = pickOneBlogPerGoal(goalKeywordPairs, candidatePool).map((pick) => ({
       ...pick.blog,
-      fallbackImage: pickFallbackImage(pick.goalName, imagesByKey),
+      matchedGoalId: TGHC_GOALS.find((g) => g.name === pick.goalName)?.id || '',
     }));
   } catch (err) {
     blogsError.value = true;
@@ -144,20 +140,6 @@ function pickOneBlogPerGoal(goalKeywordPairs, candidatePool) {
   return picks;
 }
 
-// A blog has no thumbnail field at all in TGHC_Blogs (confirmed from the
-// real schema), so this fallback is what actually fills the thumbnail
-// area for every card. Keyed directly off the goal that earned this blog
-// its slot (known precisely from pickOneBlogPerGoal above) rather than
-// the blog's own `goals`/goalId field from the DB — that's the same
-// unreliable tagging (e.g. "general_health" not matching any TGHC_GOALS
-// id) that broke goal-based matching in the first place, so it's not
-// trustworthy for this either.
-function pickFallbackImage(goalName, imagesByKey) {
-  if (!imagesByKey) return '';
-  const images = imagesByKey[goalNameToImageKey(goalName)];
-  return Array.isArray(images) && images.length > 0 ? images[0] : '';
-}
-
 function goToSite() {
   window.location.href = TGHC_SITE_URL;
 }
@@ -169,12 +151,13 @@ function goToSite() {
 }
 
 .goal-summary-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #9ca3af;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #9393ab;
   margin-bottom: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.1em;
   text-align: center;
 }
 

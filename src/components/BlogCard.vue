@@ -1,8 +1,10 @@
 <template>
   <a class="blog-card" :href="blog.url" target="_blank" rel="noreferrer noopener">
     <div class="blog-thumb">
-      <img v-if="!imageFailed && imageSrc" :src="imageSrc" :alt="blog.title" loading="lazy" @error="imageFailed = true" />
-      <div v-else class="blog-thumb-fallback" aria-hidden="true" />
+      <img v-if="!imageFailed && blog.thumbnail" :src="blog.thumbnail" :alt="blog.title" loading="lazy" @error="imageFailed = true" />
+      <div v-else class="blog-thumb-icon" aria-hidden="true">
+        <GoalIcon v-if="goalId" :goal-id="goalId" :stroke-width="1.4" />
+      </div>
     </div>
     <div class="blog-body">
       <p class="blog-title">{{ blog.title }}</p>
@@ -13,18 +15,19 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
+import GoalIcon from './GoalIcon.vue';
 
-const props = defineProps({
+defineProps({
   blog: { type: Object, required: true },
+  // The TGHC_GOALS id that earned this blog its slot (see SuccessPage.vue's
+  // pickOneBlogPerGoal). TGHC_Blogs rows have no thumbnail field at all in
+  // practice, so this clipart icon is what actually fills the thumbnail
+  // area on essentially every card — no image fetch involved.
+  goalId: { type: String, default: '' },
 });
 
 const imageFailed = ref(false);
-
-// Prefer the blog's own thumbnail; fall back to the matched goal's image
-// (attached by SuccessPage as `fallbackImage`) so the thumbnail area isn't
-// just an empty gradient block when a blog post has no image of its own.
-const imageSrc = computed(() => props.blog.thumbnail || props.blog.fallbackImage || '');
 </script>
 
 <style scoped>
@@ -34,7 +37,7 @@ const imageSrc = computed(() => props.blog.thumbnail || props.blog.fallbackImage
   border-radius: 14px;
   overflow: hidden;
   background: #ffffff;
-  border: 2px solid #e5e7eb;
+  border: 1px solid #e6e3ef;
   text-decoration: none;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -42,15 +45,18 @@ const imageSrc = computed(() => props.blog.thumbnail || props.blog.fallbackImage
 .blog-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 12px 24px rgba(17, 24, 39, 0.08);
-  border-color: #a855f7;
+  border-color: #4527a0;
 }
 
 .blog-thumb {
   width: 100%;
-  height: 120px;
+  height: 96px;
   flex-shrink: 0;
-  background: #f3f4f6;
+  background: #f8f7fb;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .blog-thumb img {
@@ -60,12 +66,18 @@ const imageSrc = computed(() => props.blog.thumbnail || props.blog.fallbackImage
   display: block;
 }
 
-.blog-thumb-fallback {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, #00d4e8 0%, #4a6cf7 30%, #9b59b6 65%, #e91e8c 100%);
-  opacity: 0.85;
+.blog-thumb-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #4527a0;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
+.blog-thumb-icon svg { width: 20px; height: 20px; }
 
 .blog-body {
   padding: 12px 14px 14px;
@@ -99,6 +111,6 @@ const imageSrc = computed(() => props.blog.thumbnail || props.blog.fallbackImage
   margin-top: 2px;
   font-size: 12px;
   font-weight: 600;
-  color: #7c3aed;
+  color: #4527a0;
 }
 </style>

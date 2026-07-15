@@ -1,49 +1,49 @@
 <template>
   <TGHCBackground>
     <AuthCard>
+      <div class="step-eyebrow">Step 1 of 4</div>
       <div class="tghc-logo-wrap"><TGHCLogo /></div>
-      <h1 class="auth-title">Join TGHC<br/>Newsletters</h1>
+      <h1 class="auth-title">Let's get you set up</h1>
+      <p class="auth-subtitle">Tell us who you are — we'll send a code to verify your email next.</p>
       <Alert type="error" :message="apiError" />
 
       <div class="name-row">
         <InputField
-          id="firstName" label="First Name" placeholder="First name"
+          id="firstName" label="First name" placeholder="First name"
           v-model="form.firstName" :error="errors.firstName"
           @update:modelValue="errors.firstName = ''"
         >
           <template #icon>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
           </template>
         </InputField>
         <InputField
-          id="lastName" label="Last Name" placeholder="Last name"
+          id="lastName" label="Last name" placeholder="Last name"
           v-model="form.lastName" :error="errors.lastName"
           @update:modelValue="errors.lastName = ''"
         >
           <template #icon>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
           </template>
         </InputField>
       </div>
 
       <InputField
-        id="email" label="Email Address" type="email" placeholder="your@email.com"
+        id="email" label="Email address" type="email" placeholder="your@email.com"
         v-model="form.email" :error="errors.email"
         @update:modelValue="errors.email = ''"
       >
         <template #icon>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>
         </template>
       </InputField>
 
       <button class="btn-primary" :disabled="loading" style="margin-top:20px" @click="handleSend">
         <template v-if="loading"><span class="spinner"/>Sending…</template>
-        <template v-else>SEND VERIFICATION CODE</template>
+        <template v-else>Send verification code →</template>
       </button>
 
-      <p class="auth-footer" style="margin-top:12px">
-        Already registered? <span class="auth-link" @click="router.push({ name: 'login' })">Login</span>
-      </p>
+      <p class="auth-note">We'll only use this to send your newsletter and verification code.</p>
     </AuthCard>
   </TGHCBackground>
 </template>

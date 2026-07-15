@@ -1,8 +1,9 @@
 <template>
   <TGHCBackground>
     <AuthCard>
+      <div class="step-eyebrow">Step 2 of 4</div>
       <div class="tghc-logo-wrap"><TGHCLogo /></div>
-      <h1 class="auth-title">Verify Your Email</h1>
+      <h1 class="auth-title">Verify your email</h1>
       <p class="otp-subtitle">
         Enter the verification code sent to<br/>
         <strong style="color:#374151">{{ email }}</strong>
@@ -28,12 +29,12 @@
 
       <button class="btn-primary" :disabled="loading || otp.join('').length < 6" @click="handleVerify">
         <template v-if="loading"><span class="spinner"/>Verifying…</template>
-        <template v-else>VERIFY</template>
+        <template v-else>Verify code</template>
       </button>
 
       <div class="resend-row">
         <span>Didn't receive the code?</span>
-        <span v-if="canResend" class="auth-link" @click="handleResend">Resend Code</span>
+        <span v-if="canResend" class="auth-link" @click="handleResend">Resend code</span>
         <span v-else style="color:#9ca3af">Resend in {{ countdown }}s</span>
       </div>
 

@@ -45,19 +45,6 @@ export const authService = {
     return request('/auth/verify-otp', { email, otp });
   },
 
-  /**
-   * NOTE for whoever wires up the backend: the signup flow above is
-   * OTP-only (no password field on SignupPage), so a meaningful password
-   * login only works for accounts that actually have one. Point this at
-   * whatever your backend does with the temp-password workaround, or swap
-   * it for an OTP-based re-auth if that's the direction you go. Flagging
-   * this rather than guessing, same as the original README's OTP-vs-
-   * password note.
-   */
-  async login(email, password) {
-    return request('/auth/login', { email, password });
-  },
-
   async logout() {
     localStorage.clear();
     return { success: true };
