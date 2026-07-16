@@ -58,7 +58,7 @@ import BlogCard from '../components/BlogCard.vue';
 
 import { TGHC_GOALS, TGHC_SITE_URL } from '../services/constants';
 import { getBlogsByKeywords } from '../services/blogService';
-import { goalNameToKeywordPhrase } from '../services/goalKeywords';
+import { getGoalImages, goalNameToImageKey, goalNameToKeywordPhrase } from '../services/goalImageService';
 import { flowState } from '../store/flowState';
 
 const name = computed(() => flowState.signupData?.firstName || 'there');
@@ -88,17 +88,20 @@ onMounted(async () => {
   }
 
   try {
-    const candidatePool = await getBlogsByKeywords(
-      goalKeywordPairs.map((p) => p.keyword),
-      { limit: CANDIDATE_POOL_SIZE }
-    );
+    // Blogs and goal-images are independent — fetch in parallel. Goal
+    // images are the primary visual for each card (see BlogCard.vue); a
+    // failure here shouldn't block the blogs themselves from showing, so
+    // it's caught separately and just leaves cards without their image,
+    // falling through to the GoalIcon clipart instead.
+    const [candidatePool, imagesByKey] = await Promise.all([
+      getBlogsByKeywords(goalKeywordPairs.map((p) => p.keyword), { limit: CANDIDATE_POOL_SIZE }),
+      getGoalImages().catch(() => null),
+    ]);
 
-    // No goal-images fetch anymore — every blog card just renders a clipart
-    // icon for whichever goal earned it its slot (see pickOneBlogPerGoal),
-    // via TGHC_GOALS' stable id, not TGHC_Blogs' own (unreliable) goalId.
     blogs.value = pickOneBlogPerGoal(goalKeywordPairs, candidatePool).map((pick) => ({
       ...pick.blog,
       matchedGoalId: TGHC_GOALS.find((g) => g.name === pick.goalName)?.id || '',
+      fallbackImage: pickFallbackImage(pick.goalName, imagesByKey),
     }));
   } catch (err) {
     blogsError.value = true;
@@ -106,6 +109,17 @@ onMounted(async () => {
     blogsLoading.value = false;
   }
 });
+
+// Goal images, keyed by the same snake_case convention as the
+// GoalsPage-era photo cards used (goalNameToImageKey). Not used for
+// matching which blog goes with which goal — that's already decided by
+// pickOneBlogPerGoal — just supplies the visual once a blog has been
+// claimed for a goal.
+function pickFallbackImage(goalName, imagesByKey) {
+  if (!imagesByKey) return '';
+  const images = imagesByKey[goalNameToImageKey(goalName)];
+  return Array.isArray(images) && images.length > 0 ? images[0] : '';
+}
 
 function normalizeText(text) {
   // Mirrors the Lambda's own normalization (lambda/blogs-by-goals/
