@@ -1,7 +1,7 @@
 <template>
   <a class="blog-card" :href="blog.url" target="_blank" rel="noreferrer noopener">
     <div class="blog-thumb">
-      <img v-if="!imageFailed && blog.thumbnail" :src="blog.thumbnail" :alt="blog.title" loading="lazy" @error="imageFailed = true" />
+      <img v-if="!imageFailed && imageSrc" :src="imageSrc" :alt="blog.title" loading="lazy" @error="imageFailed = true" />
       <div v-else class="blog-thumb-icon" aria-hidden="true">
         <GoalIcon v-if="goalId" :goal-id="goalId" :stroke-width="1.4" />
       </div>
@@ -15,19 +15,26 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import GoalIcon from './GoalIcon.vue';
 
-defineProps({
+const props = defineProps({
   blog: { type: Object, required: true },
   // The TGHC_GOALS id that earned this blog its slot (see SuccessPage.vue's
-  // pickOneBlogPerGoal). TGHC_Blogs rows have no thumbnail field at all in
-  // practice, so this clipart icon is what actually fills the thumbnail
-  // area on essentially every card — no image fetch involved.
+  // pickOneBlogPerGoal) — only used as the clipart fallback if no image is
+  // available or the image fails to load, not as the primary visual.
   goalId: { type: String, default: '' },
 });
 
 const imageFailed = ref(false);
+
+// Prefer the blog's own thumbnail (TGHC_Blogs rows don't have one in
+// practice, but check anyway); otherwise the fetched goal image
+// (SuccessPage.vue's fallbackImage, from the still-live /goals/images
+// Lambda). GoalIcon only shows if neither is available or the image
+// 404s — a real photo/illustration is the intended look here, the icon
+// is just the safety net.
+const imageSrc = computed(() => props.blog.thumbnail || props.blog.fallbackImage || '');
 </script>
 
 <style scoped>
@@ -50,7 +57,7 @@ const imageFailed = ref(false);
 
 .blog-thumb {
   width: 100%;
-  height: 96px;
+  height: 120px;
   flex-shrink: 0;
   background: #f8f7fb;
   overflow: hidden;
