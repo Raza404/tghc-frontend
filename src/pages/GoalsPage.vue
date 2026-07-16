@@ -20,16 +20,22 @@
         <div class="section-eyebrow">Step 1 of 2</div>
         <h2 class="goals-section-title">What's the biggest change you'd like to make?</h2>
         <p class="goals-section-desc">Choose the one outcome that matters most right now.</p>
-        <div class="goal-grid">
-          <GoalCard
-            v-for="goal in TGHC_GOALS"
-            :key="goal.id"
-            :goal="goal"
-            :state="selectingId === goal.id ? 'primary' : 'none'"
-            is-primary-section
-            @primaryClick="selectPrimary"
-          />
-        </div>
+
+        <template v-for="category in GOAL_CATEGORIES" :key="category.name">
+          <div v-if="goalsInCategory(category, '').length > 0" class="goal-category">
+            <p class="category-label">{{ category.name }}</p>
+            <div class="goal-grid">
+              <GoalCard
+                v-for="goal in goalsInCategory(category, '')"
+                :key="goal.id"
+                :goal="goal"
+                :state="selectingId === goal.id ? 'primary' : 'none'"
+                is-primary-section
+                @primaryClick="selectPrimary"
+              />
+            </div>
+          </div>
+        </template>
       </div>
 
       <!-- Locked primary strip — replaces the grid once a primary goal is
@@ -61,16 +67,21 @@
           />
         </div>
 
-        <div class="goal-grid">
-          <GoalCard
-            v-for="goal in remainingGoals"
-            :key="goal.id"
-            :goal="goal"
-            :state="secondaryGoals.includes(goal.id) ? 'secondary' : 'none'"
-            :rejected="rejectedId === goal.id"
-            @secondaryClick="toggleSecondary"
-          />
-        </div>
+        <template v-for="category in GOAL_CATEGORIES" :key="category.name">
+          <div v-if="goalsInCategory(category, primaryGoal).length > 0" class="goal-category">
+            <p class="category-label">{{ category.name }}</p>
+            <div class="goal-grid">
+              <GoalCard
+                v-for="goal in goalsInCategory(category, primaryGoal)"
+                :key="goal.id"
+                :goal="goal"
+                :state="secondaryGoals.includes(goal.id) ? 'secondary' : 'none'"
+                :rejected="rejectedId === goal.id"
+                @secondaryClick="toggleSecondary"
+              />
+            </div>
+          </div>
+        </template>
 
         <div v-if="nudgeVisible" class="nudge">
           Maximum of {{ MAX_SECONDARY_GOALS }} selected — remove one to choose another.
@@ -110,7 +121,7 @@ import { useRouter } from 'vue-router';
 import TGHCLogo from '../components/TGHCLogo.vue';
 import GoalCard from '../components/GoalCard.vue';
 import GoalIcon from '../components/GoalIcon.vue';
-import { TGHC_GOALS } from '../services/constants';
+import { TGHC_GOALS, GOAL_CATEGORIES } from '../services/constants';
 import { userService } from '../services/userService';
 import { flowState } from '../store/flowState';
 
@@ -166,7 +177,17 @@ function toggleSecondary(id) {
   secondaryGoals.value = [...secondaryGoals.value, id];
 }
 
-const remainingGoals = computed(() => TGHC_GOALS.filter((g) => g.id !== primaryGoal.value));
+// Resolves a category's goalIds to actual goal objects, filtering out
+// excludeId (the chosen primary goal, on the secondary-goals screen — pass
+// '' on the primary screen where nothing needs excluding). Categories that
+// end up empty (e.g. "General Wellness Goals" once its one goal becomes
+// the primary) just don't render their heading — no empty sections.
+function goalsInCategory(category, excludeId) {
+  return category.goalIds
+    .filter((id) => id !== excludeId)
+    .map((id) => TGHC_GOALS.find((g) => g.id === id))
+    .filter(Boolean);
+}
 
 const canContinue = computed(() => !!primaryGoal.value);
 
@@ -215,6 +236,19 @@ async function handleContinue() {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #9393ab;
+}
+
+.goal-category {
+  margin-bottom: 22px;
+}
+
+.category-label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4d4d68;
+  letter-spacing: 0.02em;
+  margin: 0 0 10px;
 }
 
 .section-counter {

@@ -33,3 +33,27 @@ export const TGHC_GOALS = [
   { id: 'womens', name: "Improve Women's Health", icon: '🌸' },
   { id: 'vitality', name: 'Improve Vitality and Overall Wellbeing', icon: '✨' },
 ];
+
+/**
+ * Groups TGHC_GOALS into named sections for the selection grid on
+ * GoalsPage.vue — purely a display/scanning aid (26 flat cards was
+ * overwhelming), no effect on card design, click behavior, or the
+ * primary/secondary selection logic itself.
+ *
+ * Every TGHC_GOALS id must appear in exactly one category here. 'vitality'
+ * only lives under "General Wellness Goals" — it isn't duplicated under
+ * "Sleep & Recovery" too, even though it could arguably fit either.
+ */
+export const GOAL_CATEGORIES = [
+  { name: 'Mental & Cognitive Health', goalIds: ['stress', 'mental', 'focus'] },
+  { name: 'Sleep & Recovery', goalIds: ['sleep', 'energy'] },
+  { name: 'Cardiovascular Health', goalIds: ['heart', 'bp', 'cholesterol'] },
+  { name: 'Metabolic & Medical Health', goalIds: ['bloodsugar', 'liver', 'meds'] },
+  { name: 'Immunity & Internal Health', goalIds: ['immunity', 'digestive', 'kidney'] },
+  { name: 'Weight Management & Body Composition', goalIds: ['weight', 'bodyfat', 'muscle'] },
+  { name: 'Physical Fitness & Performance', goalIds: ['fitness', 'activity'] },
+  { name: 'Mobility, Posture & Movement', goalIds: ['flexibility', 'posture'] },
+  { name: 'Nutrition & Lifestyle Habits', goalIds: ['eating', 'hydration'] },
+  { name: 'Hormonal & Specialized Health', goalIds: ['hormonal', 'womens'] },
+  { name: 'General Wellness Goals', goalIds: ['vitality'] },
+];
